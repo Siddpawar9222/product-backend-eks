@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title th:text="${appName}">Product Service</title>
+    <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+
+<body>
+    <main class="app">
+        <section class="card">
+            <span class="badge">Kubernetes Learning App</span>
+            <h1 th:text="${appName}">product-service</h1>
+            <p class="subtitle">
+                Simple Spring Boot + Thymeleaf app .
+            </p>
+
+            <dl class="info">
+                <div>
+                    <dt>Pod / Hostname</dt>
+                    <dd th:text="${hostname}">localhost</dd>
+                </div>
+                <div>
+                    <dt>Health Endpoint</dt>
+                    <dd><a th:href="@{/actuator/health}">/actuator/health</a></dd>
+                </div>
+            </dl>
+        </section>
+    </main>
+</body>
+
+</html>
