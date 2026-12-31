@@ -1,0 +1,47 @@
+One thing will load balancer delete when i execute terraform destroy 
+
+**No — Terraform will NOT delete the Load Balancer** because **Kubernetes** created it (from `k8s/service.yaml`), not Terraform!
+
+If you run `terraform destroy` (or `enable_eks = false`) without deleting the Kubernetes Service first:
+- Your EKS cluster and EC2 nodes will be deleted, **but the AWS Load Balancer will stay behind** in EC2 → Load Balancers and keep charging ~\$0.025/hr (~\$18/month).
+
+---
+
+### Always Clean Up in This Order
+1. **Delete the Kubernetes app & LoadBalancer first:**
+   ```bash
+   cd ~/Desktop/Workspace/Personal/devops/product-backend-eks
+   kubectl delete -f k8s/
+   ```
+   *(Wait ~1–2 minutes so EKS finishes deleting the AWS Load Balancer.)*
+
+2. **Then destroy EKS via Terraform:**
+   - **To keep ECR & CI/CD:** set `enable_eks = false` in `eks-infra/terraform.tfvars` and run `terraform apply`.
+   - **To delete everything (including ECR):** run `terraform destroy` in `eks-infra`.
+
+
+
+
+
+
+--- 
+
+Is there is way for delete via terraform ? 
+
+
+Yes, there are two ways to make Terraform clean up the Kubernetes LoadBalancer automatically:
+
+### Option 1: Automatic Cleanup Hook in `eks-infra` *(Recommended — keeps your GitHub CI/CD as-is)*
+We can add a `terraform_data` resource in `modules/eks/main.tf` that depends on the EKS cluster and runs **only on destroy** (`when = destroy`):
+1. Because Terraform destroys dependent resources in reverse order, this hook runs **before** the EKS cluster is deleted.
+2. It runs `aws eks update-kubeconfig` and `kubectl delete svc product-service --ignore-not-found --wait=true` so Kubernetes deletes the AWS Load Balancer first.
+3. Once the Load Balancer is gone, Terraform proceeds to delete the worker nodes and EKS cluster cleanly.
+
+*(Requires `aws` CLI and `kubectl` on the machine running `terraform destroy` — both of which you already have.)*
+
+### Option 2: Manage the Kubernetes Service Inside Terraform
+You can use Terraform's `kubernetes` provider (`kubernetes_service_v1`) instead of `k8s/service.yaml`. Terraform then owns the Service in its state and deletes it automatically. *(Trade-off: your Service YAML moves out of `product-backend-eks/k8s/`.)*
+
+---
+
+Would you like me to add **Option 1** (the automatic destroy cleanup hook) to `eks-infra/modules/eks/main.tf`?
